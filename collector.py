@@ -17,7 +17,6 @@ def fetch_all_fuel_prices() -> dict:
         payload = resp.json()
         if payload.get("success"):
             return payload.get("data", {})
-        print(f"[collector] API failure: {payload.get('error')}")
         return {}
     except Exception as e:
         print(f"[collector] Request failed: {e}")
@@ -40,11 +39,6 @@ def fetch_currency_rates() -> dict:
 
 
 def fetch_eur_to_krw_rate() -> float:
-    """
-    Get EUR -> KRW exchange rate.
-    OpenVan returns rates relative to EUR (1 EUR = rates['KRW'] KRW).
-    Falls back to FALLBACK_EUR_TO_KRW if unavailable.
-    """
     rates = fetch_currency_rates()
     krw = rates.get("KRW")
     if krw and krw > 0:
@@ -67,10 +61,6 @@ def _normalize_price_eur(value):
 def extract_country_prices(all_data: dict, country_codes: list[str],
                            fuel_type: str = "gasoline",
                            eur_to_krw: float = FALLBACK_EUR_TO_KRW) -> list[dict]:
-    """
-    Extract prices and convert to KRW.
-    Stores both price_eur (raw) and price_krw (display currency).
-    """
     results = []
     for code in country_codes:
         country = all_data.get(code)
@@ -81,11 +71,9 @@ def extract_country_prices(all_data: dict, country_codes: list[str],
         price_eur = _normalize_price_eur(raw_price)
         if price_eur is None:
             continue
-
         price_krw = round(price_eur * eur_to_krw, 1)
         currencies = country.get("currencies", {})
         currency = currencies.get(fuel_type) or country.get("currency", "EUR")
-
         results.append({
             "country_code": code,
             "country_name": country.get("country_name", code),
