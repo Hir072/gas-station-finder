@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.db
+.streamlit/secrets.toml
+build/
+dist/
+*.spec
+.DS_Store
