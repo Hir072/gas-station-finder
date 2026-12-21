@@ -1,6 +1,6 @@
 """
 processor.py
-SQLite persistence and sorting for OpenVan.camp fuel price data.
+SQLite persistence and sorting for fuel price data (KRW display).
 """
 import sqlite3
 from config import DB_PATH
@@ -16,6 +16,7 @@ def init_db() -> None:
             region TEXT,
             fuel_type TEXT,
             price_eur REAL,
+            price_krw REAL,
             currency TEXT,
             unit TEXT,
             fetched_at TEXT,
@@ -38,13 +39,14 @@ def save_prices(records: list[dict]) -> int:
         cursor.execute("""
             INSERT INTO fuel_prices (
                 country_code, country_name, region, fuel_type,
-                price_eur, currency, unit, fetched_at, sources, is_excluded
+                price_eur, price_krw, currency, unit, fetched_at, sources, is_excluded
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(country_code, fuel_type) DO UPDATE SET
                 country_name = excluded.country_name,
                 region = excluded.region,
                 price_eur = excluded.price_eur,
+                price_krw = excluded.price_krw,
                 currency = excluded.currency,
                 unit = excluded.unit,
                 fetched_at = excluded.fetched_at,
@@ -53,9 +55,9 @@ def save_prices(records: list[dict]) -> int:
                 updated_at = CURRENT_TIMESTAMP
         """, (
             r["country_code"], r["country_name"], r.get("region", ""),
-            r["fuel_type"], r["price_eur"], r["currency"], r["unit"],
-            r.get("fetched_at", ""), r.get("sources", ""),
-            1 if r.get("is_excluded") else 0,
+            r["fuel_type"], r["price_eur"], r.get("price_krw", 0.0),
+            r["currency"], r["unit"], r.get("fetched_at", ""),
+            r.get("sources", ""), 1 if r.get("is_excluded") else 0,
         ))
         count += 1
     conn.commit()
@@ -63,14 +65,14 @@ def save_prices(records: list[dict]) -> int:
     return count
 
 
-def get_prices(fuel_type: str = None, sort_by: str = "price_eur",
+def get_prices(fuel_type: str = None, sort_by: str = "price_krw",
                ascending: bool = True) -> list[dict]:
     init_db()
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    allowed_sort = {"price_eur", "country_name", "region"}
-    sort_col = sort_by if sort_by in allowed_sort else "price_eur"
+    allowed_sort = {"price_krw", "price_eur", "country_name", "region"}
+    sort_col = sort_by if sort_by in allowed_sort else "price_krw"
     order = "ASC" if ascending else "DESC"
     query = "SELECT * FROM fuel_prices"
     params = []
